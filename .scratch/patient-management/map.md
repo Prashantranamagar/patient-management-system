@@ -34,6 +34,16 @@ Resolved in the charting grilling session (2026-11-30); detail lives in [spec.md
 - Components: explicit loading/error/data signals and lifecycle hooks; no resource APIs.
 - Deployment: deploy-ready config and README section only; live deploy later.
 
+## Implementation log
+
+- Backend: patient API, status rules engine, Pydantic validation, Flask-Migrate migration, 77 pytest tests on Postgres. Done.
+- Backend Docker: multi-stage image, migrations on start, gunicorn gthread workers (sync workers stalled on browsers' idle preconnects). Done.
+- Frontend: Angular 22 dashboard (signals store, list/detail/form/import, ng-bootstrap modal/toast/pagination). Done.
+- Frontend tests: 22 Vitest unit tests, 20 Playwright e2e tests (desktop and mobile). Done.
+- Frontend Docker + compose: nginx on host port 8081 (8080 clashed on the dev machine). Done.
+- README. Done.
+- Swagger 2.0 cannot declare the paged envelope beside the plain array; documented in the endpoint description and the README.
+
 ## Not yet specified
 
 (empty: way to the destination is clear)
