@@ -20,13 +20,24 @@ services:
     build: ./backend
     environment:
       DATABASE_URL: postgresql+psycopg://patients:patients@db:5432/patients
-      CORS_ORIGINS: http://localhost:8080,http://localhost:4200
+      CORS_ORIGINS: http://localhost:8081,http://localhost:4200
       PORT: 5000
     ports:
       - "5000:5000"
     depends_on:
       db:
         condition: service_healthy
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        # URL the *browser* uses to reach the API.
+        API_BASE_URL: http://localhost:5000
+    ports:
+      - "8081:80"
+    depends_on:
+      - api
 
 volumes:
   pgdata:
