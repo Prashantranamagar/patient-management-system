@@ -1,0 +1,72 @@
+<h1 class="h3 mb-3">Batch import</h1>
+
+<div class="card shadow-sm mb-4">
+  <div class="card-body">
+    <p class="mb-2">
+      Paste a JSON array of patients or CSV with a header row
+      (<code>id,name,age,notes,check_datetime,blood_group</code>), or choose a file.
+      Rows with an <code>id</code> replace that patient; rows without one create a new patient.
+      Each row is validated by the server on its own.
+    </p>
+    <div class="d-flex flex-wrap gap-2 mb-2">
+      <label class="btn btn-sm btn-outline-secondary mb-0">
+        Choose file
+        <input type="file" accept=".json,.csv,text/csv,application/json,text/plain" class="d-none" (change)="onFile($event)" data-testid="import-file" />
+      </label>
+      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="loadExample()">Load CSV example</button>
+    </div>
+    <label for="import-text" class="visually-hidden">Patients to import</label>
+    <textarea id="import-text" class="form-control font-monospace" rows="8" [formControl]="text"
+              placeholder='[{"name": "Jane Doe", "age": 42, "check_datetime": "2026-11-10T09:30:00"}]'
+              data-testid="import-text"></textarea>
+    @if (parseError(); as message) {
+      <div class="alert alert-warning mt-2 mb-0" role="alert" data-testid="import-parse-error">{{ message }}</div>
+    }
+    @if (apiError(); as err) {
+      <div class="alert alert-danger mt-2 mb-0" role="alert">{{ err.message }}</div>
+    }
+  </div>
+  <div class="card-footer bg-body d-flex justify-content-end">
+    <button type="button" class="btn btn-primary" (click)="import()" [disabled]="importing()" data-testid="run-import">
+      @if (importing()) {
+        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+      }
+      Import
+    </button>
+  </div>
+</div>
+
+@if (result(); as r) {
+  <div class="row g-4">
+    <section class="col-lg-6" data-testid="import-success">
+      <h2 class="h5">Saved <span class="badge text-bg-success">{{ r.success.length }}</span></h2>
+      @if (r.success.length) {
+        <ul class="list-group">
+          @for (patient of r.success; track patient.id) {
+            <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+              <a [routerLink]="['/patients', patient.id]" class="text-break">#{{ patient.id }} {{ patient.name || '(no name)' }}</a>
+              <app-status-badge [status]="patient.status" />
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="text-body-secondary">No rows were saved.</p>
+      }
+    </section>
+    <section class="col-lg-6" data-testid="import-failed">
+      <h2 class="h5">Failed <span class="badge text-bg-danger">{{ r.failed.length }}</span></h2>
+      @if (r.failed.length) {
+        <ul class="list-group">
+          @for (failure of r.failed; track $index) {
+            <li class="list-group-item">
+              <div class="fw-semibold text-danger">{{ failure.reason }}</div>
+              <code class="small text-break">{{ failure.item | json }}</code>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="text-body-secondary">Every row was saved.</p>
+      }
+    </section>
+  </div>
+}

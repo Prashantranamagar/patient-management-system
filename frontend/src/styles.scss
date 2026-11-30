@@ -1,0 +1,12 @@
+/* Bootstrap CSS is loaded from angular.json; app-wide tweaks only. */
+body {
+  background-color: var(--bs-tertiary-bg);
+}
+
+.cursor-pointer {
+  cursor: pointer;
+}
+
+.min-w-0 {
+  min-width: 0;
+}

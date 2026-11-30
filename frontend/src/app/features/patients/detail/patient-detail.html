@@ -1,0 +1,55 @@
+<a class="btn btn-link px-0 mb-3" routerLink="/patients" [queryParams]="memory.lastParams()" data-testid="back-to-list">
+  ← Back to list
+</a>
+
+@if (loading()) {
+  <div class="d-flex justify-content-center py-5">
+    <div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading…</span></div>
+  </div>
+} @else if (notFound()) {
+  <app-not-found heading="Patient not found" detail="There is no patient with this id. It may have been deleted." />
+} @else if (error(); as err) {
+  <div class="alert alert-danger d-flex flex-wrap align-items-center gap-2" role="alert">
+    <span class="me-auto">Could not load the patient: {{ err.message }}</span>
+    <button type="button" class="btn btn-sm btn-outline-danger" (click)="retry()">Retry</button>
+  </div>
+} @else if (patient(); as p) {
+  <div class="card shadow-sm" data-testid="patient-detail">
+    <div class="card-header bg-body d-flex flex-wrap align-items-center gap-2">
+      <h1 class="h4 mb-0 me-auto text-break">{{ p.name || '(no name)' }}</h1>
+      <app-status-badge [status]="p.status" />
+    </div>
+    <div class="card-body">
+      <dl class="row mb-0">
+        <dt class="col-sm-4 col-lg-3">Patient id</dt>
+        <dd class="col-sm-8 col-lg-9">{{ p.id }}</dd>
+
+        <dt class="col-sm-4 col-lg-3">Age</dt>
+        <dd class="col-sm-8 col-lg-9">{{ p.age }}</dd>
+
+        <dt class="col-sm-4 col-lg-3">Blood group</dt>
+        <dd class="col-sm-8 col-lg-9">{{ p.blood_group ?? 'Not recorded' }}</dd>
+
+        <dt class="col-sm-4 col-lg-3">Check datetime</dt>
+        <dd class="col-sm-8 col-lg-9" [title]="p.check_datetime + ' UTC'">{{ p.check_datetime | localDatetime: 'full' }}</dd>
+
+        <dt class="col-sm-4 col-lg-3">Notes</dt>
+        <dd class="col-sm-8 col-lg-9" style="white-space: pre-wrap">{{ p.notes ?? 'None' }}</dd>
+
+        <dt class="col-sm-4 col-lg-3">Status</dt>
+        <dd class="col-sm-8 col-lg-9">{{ p.status }} <small class="text-body-secondary">(computed by the server)</small></dd>
+
+        <dt class="col-sm-4 col-lg-3">Created</dt>
+        <dd class="col-sm-8 col-lg-9" [title]="p.created_at + ' UTC'">{{ p.created_at | localDatetime: 'medium' }}</dd>
+
+        <dt class="col-sm-4 col-lg-3">Last updated</dt>
+        <dd class="col-sm-8 col-lg-9 mb-0" [title]="p.updated_at + ' UTC'">{{ p.updated_at | localDatetime: 'medium' }}</dd>
+      </dl>
+    </div>
+    <div class="card-footer bg-body d-flex gap-2 justify-content-end">
+      <a class="btn btn-outline-primary" [routerLink]="['/patients', p.id, 'edit']" data-testid="edit-patient">Edit</a>
+      <button type="button" class="btn btn-outline-danger" (click)="delete(p)" data-testid="delete-patient">Delete</button>
+    </div>
+  </div>
+  <p class="small text-body-secondary mt-2">Times are shown in your local time zone. Hover a time to see the stored UTC value.</p>
+}

@@ -1,0 +1,134 @@
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+  <h1 class="h3 mb-0 me-auto">Patients</h1>
+  <a class="btn btn-outline-secondary" routerLink="/patients/import">Batch import</a>
+  <a class="btn btn-primary" routerLink="/patients/new" data-testid="new-patient">New patient</a>
+</div>
+
+<div class="d-flex flex-column flex-sm-row gap-2 mb-3">
+  <div class="flex-grow-1">
+    <label for="patient-search" class="visually-hidden">Search patients</label>
+    <input
+      id="patient-search"
+      type="search"
+      class="form-control"
+      placeholder="Search by name or notes"
+      [formControl]="searchControl"
+      data-testid="search"
+    />
+  </div>
+  <div class="btn-group" role="group" aria-label="Layout">
+    <button type="button" class="btn" [class]="layout() === 'table' ? 'btn-secondary' : 'btn-outline-secondary'"
+            [attr.aria-pressed]="layout() === 'table'" (click)="setLayout('table')" data-testid="layout-table">
+      Table
+    </button>
+    <button type="button" class="btn" [class]="layout() === 'cards' ? 'btn-secondary' : 'btn-outline-secondary'"
+            [attr.aria-pressed]="layout() === 'cards'" (click)="setLayout('cards')" data-testid="layout-cards">
+      Cards
+    </button>
+  </div>
+</div>
+
+@if (error(); as err) {
+  <div class="alert alert-danger d-flex flex-wrap align-items-center gap-2" role="alert" data-testid="list-error">
+    <span class="me-auto">Could not load patients: {{ err.message }}</span>
+    <button type="button" class="btn btn-sm btn-outline-danger" (click)="retry()">Retry</button>
+  </div>
+} @else if (loading() && !result()) {
+  <div class="d-flex justify-content-center py-5" data-testid="list-loading">
+    <div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading…</span></div>
+  </div>
+} @else if (result(); as page) {
+  <div [class.opacity-50]="loading()" [attr.aria-busy]="loading()">
+    @if (page.items.length === 0) {
+      <div class="text-center text-body-secondary py-5 bg-body rounded border" data-testid="list-empty">
+        @if (query().search) {
+          No patients match “{{ query().search }}”.
+        } @else {
+          No patients yet. <a routerLink="/patients/new">Add the first one</a>.
+        }
+      </div>
+    } @else if (layout() === 'table') {
+      <div class="table-responsive bg-body rounded border">
+        <table class="table table-hover align-middle mb-0" data-testid="patient-table">
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col" class="text-end">Age</th>
+              <th scope="col" class="d-none d-md-table-cell">Checked at</th>
+              <th scope="col" class="d-none d-sm-table-cell">Blood</th>
+              <th scope="col">Status</th>
+              <th scope="col"><span class="visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (patient of page.items; track patient.id) {
+              <tr class="cursor-pointer" (click)="openPatient(patient)" data-testid="patient-row">
+                <td class="min-w-0">
+                  <a [routerLink]="['/patients', patient.id]" (click)="$event.stopPropagation()" class="fw-semibold text-decoration-none">
+                    {{ patient.name || '(no name)' }}
+                  </a>
+                  @if (patient.notes) {
+                    <div class="small text-body-secondary text-truncate" style="max-width: 18rem">{{ patient.notes }}</div>
+                  }
+                </td>
+                <td class="text-end">{{ patient.age }}</td>
+                <td class="d-none d-md-table-cell text-nowrap">{{ patient.check_datetime | localDatetime: 'short' }}</td>
+                <td class="d-none d-sm-table-cell">{{ patient.blood_group ?? '—' }}</td>
+                <td><app-status-badge [status]="patient.status" /></td>
+                <td class="text-end text-nowrap">
+                  <a class="btn btn-sm btn-outline-secondary me-1" [routerLink]="['/patients', patient.id, 'edit']" (click)="$event.stopPropagation()">Edit</a>
+                  <button type="button" class="btn btn-sm btn-outline-danger" (click)="deletePatient(patient, $event)">Delete</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-3" data-testid="patient-cards">
+        @for (patient of page.items; track patient.id) {
+          <div class="col">
+            <div class="card h-100 shadow-sm cursor-pointer" (click)="openPatient(patient)" data-testid="patient-card">
+              <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                  <h2 class="h6 card-title mb-0 text-break">
+                    <a [routerLink]="['/patients', patient.id]" (click)="$event.stopPropagation()" class="text-decoration-none">
+                      {{ patient.name || '(no name)' }}
+                    </a>
+                  </h2>
+                  <app-status-badge [status]="patient.status" />
+                </div>
+                <p class="card-text small mb-1">Age {{ patient.age }} · Blood {{ patient.blood_group ?? '—' }}</p>
+                <p class="card-text small text-body-secondary mb-1">{{ patient.check_datetime | localDatetime: 'short' }}</p>
+                @if (patient.notes) {
+                  <p class="card-text small text-truncate mb-0">{{ patient.notes }}</p>
+                }
+              </div>
+              <div class="card-footer bg-transparent d-flex gap-2 justify-content-end">
+                <a class="btn btn-sm btn-outline-secondary" [routerLink]="['/patients', patient.id, 'edit']" (click)="$event.stopPropagation()">Edit</a>
+                <button type="button" class="btn btn-sm btn-outline-danger" (click)="deletePatient(patient, $event)">Delete</button>
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+    }
+
+    @if (page.total > pageSize) {
+      <div class="d-flex flex-column flex-sm-row align-items-center justify-content-between gap-2 mt-3">
+        <small class="text-body-secondary">{{ page.total }} patients</small>
+        <ngb-pagination
+          [collectionSize]="page.total"
+          [pageSize]="pageSize"
+          [page]="query().page"
+          [maxSize]="3"
+          [rotate]="true"
+          [boundaryLinks]="true"
+          size="sm"
+          (pageChange)="goToPage($event)"
+          aria-label="Patient pages"
+        />
+      </div>
+    }
+  </div>
+}
