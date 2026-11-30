@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.coverage
+htmlcov/
+# Node / Angular
+node_modules/
+dist/
+.angular/
+playwright-report/
+test-results/
+# Env / editor
+.env
+.claude/settings.local.json
+.DS_Store
+.idea/
+.vscode/
