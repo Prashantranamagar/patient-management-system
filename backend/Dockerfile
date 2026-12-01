@@ -11,7 +11,10 @@ RUN poetry install --only main --no-root
 
 # ---- runtime: virtualenv + source, no Poetry ----
 FROM python:3.12-slim
-ENV PYTHONDONTWRITEBYTECODE=1 \
+# Build version, reported by GET /health (the deploy pipeline passes the commit SHA).
+ARG RELEASE=dev
+ENV RELEASE=${RELEASE} \
+    PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH="/app/.venv/bin:${PATH}" \
     FLASK_APP=wsgi.py \

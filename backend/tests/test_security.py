@@ -30,7 +30,7 @@ def test_rate_limit_returns_json_429_with_retry_after(client, tight_batch_limit)
 
 def test_health_probes_are_not_rate_limited(client, tight_batch_limit):
     for _ in range(5):
-        assert client.get("/health").get_json() == {"status": "ok"}
+        assert client.get("/health").status_code == 200
     assert client.get("/health/ready").get_json() == {"status": "ok"}
 
 
@@ -104,3 +104,12 @@ def test_unexpected_errors_do_not_leak_details(client, monkeypatch):
     response = client.get("/patients")
     assert response.status_code == 500
     assert response.get_json() == {"message": "Internal server error"}
+
+
+def test_liveness_reports_the_release(client, app):
+    assert client.get("/health").get_json() == {"status": "ok", "release": "dev"}
+    app.config["RELEASE"] = "3fd18c77f0c9"
+    try:
+        assert client.get("/health").get_json()["release"] == "3fd18c77f0c9"
+    finally:
+        app.config["RELEASE"] = "dev"

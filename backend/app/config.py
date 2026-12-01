@@ -61,6 +61,10 @@ class Config:
     # Only enable behind HTTPS: browsers then refuse plain HTTP to this host.
     HSTS_ENABLED = env_bool("HSTS_ENABLED", False)
 
+    # Version of the running build (the commit SHA in deployed images). Reported by GET /health
+    # so the deploy pipeline can tell the new release from the old one.
+    RELEASE = os.environ.get("RELEASE", "dev")
+
     # Flask-RESTX: no "did you mean" hint appended to 404 messages, no field masks in Swagger.
     RESTX_ERROR_404_HELP = False
     RESTX_MASK_SWAGGER = False
