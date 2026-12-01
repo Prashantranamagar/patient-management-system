@@ -14,9 +14,13 @@ RUN sed -i "s#apiBaseUrl: '.*'#apiBaseUrl: '${API_BASE_URL}'#" src/environments/
 # ---- runtime: static files behind unprivileged nginx (runs as uid 101, listens on 8080) ----
 FROM nginxinc/nginx-unprivileged:1.29-alpine
 ARG API_BASE_URL=http://localhost:5000
+# Build version (commit SHA when deployed), sent as X-Release so the deploy pipeline can
+# tell the new release from the old one.
+ARG RELEASE=dev
 # PORT: listening port (PaaS hosts may override). CSP_CONNECT_SRC: origins the app may call.
 ENV PORT=8080 \
-    CSP_CONNECT_SRC=${API_BASE_URL}
+    CSP_CONNECT_SRC=${API_BASE_URL} \
+    RELEASE=${RELEASE}
 COPY security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist/frontend/browser /usr/share/nginx/html

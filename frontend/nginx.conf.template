@@ -1,5 +1,5 @@
-# Rendered by the nginx image's entrypoint with envsubst: ${PORT} and ${CSP_CONNECT_SRC} come from
-# the environment. nginx's own variables ($uri, $request_id) are left untouched.
+# Rendered by the nginx image's entrypoint with envsubst: ${PORT}, ${CSP_CONNECT_SRC} and ${RELEASE}
+# come from the environment. nginx's own variables ($uri, $request_id) are left untouched.
 server_tokens off;
 
 server {
@@ -25,6 +25,7 @@ server {
     location / {
         include /etc/nginx/snippets/security-headers.conf;
         add_header Cache-Control "no-cache" always;
+        add_header X-Release "${RELEASE}" always;
         # Strict CSP. Angular tags the <style> elements it creates with the nonce placed on
         # <app-root ngCspNonce>, so no 'unsafe-inline' is needed. $request_id is 128 random bits.
         add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'nonce-$request_id'; img-src 'self' data:; font-src 'self'; connect-src 'self' ${CSP_CONNECT_SRC}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;

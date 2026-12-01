@@ -4,13 +4,20 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "Roll back: commit SHA of an earlier release to redeploy (leave empty to deploy main)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Superseded pull-request runs are cancelled; runs on main are not, so a deploy never stops halfway.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   backend:
@@ -94,3 +101,156 @@ jobs:
       - name: Stack logs
         if: failure()
         run: docker compose logs
+
+  deploy:
+    name: Deploy to Render
+    needs: [backend, frontend, e2e]
+    # Only from main: every push, or a manual run (optionally a rollback to an earlier SHA).
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve release
+        id: release
+        env:
+          INPUT_SHA: ${{ inputs.sha }}
+          HAS_API_HOOK: ${{ secrets.RENDER_API_DEPLOY_HOOK != '' }}
+          HAS_WEB_HOOK: ${{ secrets.RENDER_WEB_DEPLOY_HOOK != '' }}
+          API_PUBLIC_URL: ${{ vars.API_PUBLIC_URL }}
+          WEB_PUBLIC_URL: ${{ vars.WEB_PUBLIC_URL }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${INPUT_SHA}" ]]; then
+            if [[ ! "${INPUT_SHA}" =~ ^[0-9a-f]{7,40}$ ]]; then
+              echo "::error::sha must be 7-40 lowercase hex characters"
+              exit 1
+            fi
+            sha="$(git rev-parse --verify "${INPUT_SHA}^{commit}")"
+            mode=rollback
+          else
+            sha="${GITHUB_SHA}"
+            mode=release
+          fi
+          owner="$(printf '%s' "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
+          configured=false
+          if [[ "${HAS_API_HOOK}" == true && "${HAS_WEB_HOOK}" == true && -n "${API_PUBLIC_URL}" && -n "${WEB_PUBLIC_URL}" ]]; then
+            configured=true
+          fi
+          {
+            echo "sha=${sha}"
+            echo "mode=${mode}"
+            echo "configured=${configured}"
+            echo "api_image=ghcr.io/${owner}/patient-intake-api"
+            echo "web_image=ghcr.io/${owner}/patient-intake-web"
+          } >> "${GITHUB_OUTPUT}"
+          echo "Release ${sha} (${mode}); Render configured: ${configured}"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push API image
+        if: steps.release.outputs.mode == 'release'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: backend
+          platforms: linux/amd64
+          push: true
+          build-args: |
+            RELEASE=${{ steps.release.outputs.sha }}
+          tags: |
+            ${{ steps.release.outputs.api_image }}:${{ steps.release.outputs.sha }}
+            ${{ steps.release.outputs.api_image }}:main
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ steps.release.outputs.sha }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+
+      - name: Build and push dashboard image
+        if: steps.release.outputs.mode == 'release'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: frontend
+          platforms: linux/amd64
+          push: true
+          build-args: |
+            RELEASE=${{ steps.release.outputs.sha }}
+            API_BASE_URL=${{ vars.API_PUBLIC_URL || 'http://localhost:5000' }}
+          tags: |
+            ${{ steps.release.outputs.web_image }}:${{ steps.release.outputs.sha }}
+            ${{ steps.release.outputs.web_image }}:main
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ steps.release.outputs.sha }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+
+      - name: Check rollback images exist
+        if: steps.release.outputs.mode == 'rollback'
+        env:
+          API_IMAGE: ${{ steps.release.outputs.api_image }}
+          WEB_IMAGE: ${{ steps.release.outputs.web_image }}
+          RELEASE: ${{ steps.release.outputs.sha }}
+        run: |
+          set -euo pipefail
+          for image in "${API_IMAGE}:${RELEASE}" "${WEB_IMAGE}:${RELEASE}"; do
+            docker manifest inspect "${image}" > /dev/null \
+              || { echo "::error::${image} not found in GHCR; only commits built by this pipeline can be redeployed"; exit 1; }
+          done
+
+      - name: Deploy to Render
+        if: steps.release.outputs.configured == 'true'
+        env:
+          RELEASE: ${{ steps.release.outputs.sha }}
+          API_IMAGE: ${{ steps.release.outputs.api_image }}
+          WEB_IMAGE: ${{ steps.release.outputs.web_image }}
+          API_PUBLIC_URL: ${{ vars.API_PUBLIC_URL }}
+          WEB_PUBLIC_URL: ${{ vars.WEB_PUBLIC_URL }}
+          RENDER_API_DEPLOY_HOOK: ${{ secrets.RENDER_API_DEPLOY_HOOK }}
+          RENDER_WEB_DEPLOY_HOOK: ${{ secrets.RENDER_WEB_DEPLOY_HOOK }}
+        run: bash .github/scripts/deploy-render.sh
+
+      - name: Summary
+        if: always()
+        env:
+          RELEASE: ${{ steps.release.outputs.sha }}
+          MODE: ${{ steps.release.outputs.mode }}
+          CONFIGURED: ${{ steps.release.outputs.configured }}
+          API_IMAGE: ${{ steps.release.outputs.api_image }}
+          WEB_IMAGE: ${{ steps.release.outputs.web_image }}
+          API_PUBLIC_URL: ${{ vars.API_PUBLIC_URL }}
+          WEB_PUBLIC_URL: ${{ vars.WEB_PUBLIC_URL }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          {
+            echo "## Deploy: ${JOB_STATUS}"
+            echo
+            echo "| | |"
+            echo "| --- | --- |"
+            echo "| Release | \`${RELEASE}\` (${MODE}) |"
+            echo "| API image | \`${API_IMAGE}:${RELEASE}\` |"
+            echo "| Dashboard image | \`${WEB_IMAGE}:${RELEASE}\` |"
+            if [[ "${CONFIGURED}" == true ]]; then
+              echo "| Dashboard | ${WEB_PUBLIC_URL} |"
+              echo "| API | ${API_PUBLIC_URL}/docs |"
+            else
+              echo "| Render | not configured yet: images were pushed but nothing was deployed (see README, Free hosting) |"
+            fi
+            echo
+            echo "Roll back: Actions, CI, Run workflow on main, with sha set to an earlier release."
+          } >> "${GITHUB_STEP_SUMMARY}"
