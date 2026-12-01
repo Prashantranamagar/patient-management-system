@@ -277,6 +277,7 @@ Do this once, signed in to the `prashantranamagar` GitHub account.
 
 1. **Neon.** Create a project (pick the region closest to your Render region) and a database called `patients`. Copy the **direct** connection string (not the pooled one), which looks like `postgresql://user:pass@ep-xxx.region.aws.neon.tech/patients?sslmode=require`.
 2. **Upstash.** Create a Redis database with TLS on. Copy its URL, which looks like `rediss://default:<password>@<host>:6379`.
+   Upstash's console often shows a `redis-cli --tls -u redis://…` command. Change `redis://` to **`rediss://`** (two s's): Upstash only accepts TLS, and a plain `redis://` URL fails with "Connection closed by server".
 3. **First image push.** Push to `main` and let CI go green. The `deploy` job pushes `…-api:main` and `…-web:main` to GHCR, built with `API_BASE_URL=http://localhost:5000` because the live URL isn't known yet. Step 8 fixes that.
 4. **Registry token.** On GitHub, create a classic personal access token with only the `read:packages` scope. In Render, add it under Settings → Registry Credentials, for `ghcr.io` with username `prashantranamagar`.
 5. **Render API service.** New → Web Service → Existing image: `ghcr.io/prashantranamagar/patient-intake-api:main` with the registry credential. Choose the Free instance type.
