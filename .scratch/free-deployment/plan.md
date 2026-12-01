@@ -4,14 +4,26 @@ Spec: [spec.md](./spec.md). Status: planned, not started.
 
 Each step is one commit (Conventional Commits). Steps marked **HITL** need the repository owner, because they involve creating accounts, signing in, or pasting secrets. Claude never handles those values.
 
+## Account
+
+This project uses the GitHub account **`prashantranamagar`** for everything:
+
+- **Commits:** repo-local git identity `prashantranamagar <ranamagar.prashant@gmail.com>`. The machine's global identity is never used here.
+- **Repository:** `github.com/prashantranamagar/<repo>`.
+- **CI/CD:** GitHub Actions in that repository.
+- **Images:** `ghcr.io/prashantranamagar/patient-intake-api` and `ghcr.io/prashantranamagar/patient-intake-web`.
+- **Render registry credential:** a `read:packages` token created on that same account.
+
+Before any push or `gh` command, confirm that `gh auth status` shows `prashantranamagar` as the active account. Run `gh auth login` / `gh auth switch` if it doesn't.
+
 ## Phase 0: Prerequisites (HITL, one time)
 
 | # | Task | Output needed by later steps |
 | --- | --- | --- |
-| 0.1 | Create the GitHub repository and push `main`. | Repository owner/name |
+| 0.1 | Signed in as `prashantranamagar`, create the GitHub repository and push `main`. | Repository name |
 | 0.2 | Create a Neon project (region near Render's), database `patients`. Copy the **direct** connection string. | `DATABASE_URL` |
 | 0.3 | Create an Upstash Redis database (TLS on). Copy the `rediss://` URL. | `RATELIMIT_STORAGE_URI` |
-| 0.4 | Create a GitHub classic personal access token with only `read:packages`. | Render registry credential |
+| 0.4 | On the `prashantranamagar` account, create a classic personal access token with only `read:packages`. | Render registry credential |
 
 ## Phase 1: Code and pipeline (Claude)
 

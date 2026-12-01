@@ -74,7 +74,7 @@ Rejected: Render's own free Postgres (deleted after 30 days plus a 14-day grace 
 ### Build
 
 - Both images are built once per commit with Docker Buildx for `linux/amd64` (Render requirement), using the GitHub Actions cache.
-- Image names: `ghcr.io/<owner-lowercase>/patient-intake-api` and `ghcr.io/<owner-lowercase>/patient-intake-web`. Tags: the full commit SHA and `main`. The owner name is lower-cased in a step, since GHCR rejects upper case.
+- Image names: `ghcr.io/<owner-lowercase>/patient-intake-api` and `ghcr.io/<owner-lowercase>/patient-intake-web`. The owner is the GitHub account `prashantranamagar`, which this project uses for all commits, CI/CD and images. Tags: the full commit SHA and `main`. The owner name is lower-cased in a step, since GHCR rejects upper case.
 - The dashboard image takes the build arg `API_BASE_URL` from the environment variable `API_PUBLIC_URL`. The same value becomes the image's default `CSP_CONNECT_SRC`.
 
 ### Deploy sequence
