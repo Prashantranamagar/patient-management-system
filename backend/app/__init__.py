@@ -10,6 +10,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from app.config import Config
 from app.extensions import db, limiter, migrate
 from app.security import register_security_headers
+from app.seed import register_seed_command
 from app.services.errors import NotFoundError, ValidationFailed
 
 logger = logging.getLogger(__name__)
@@ -39,6 +40,7 @@ def create_app(overrides: dict[str, Any] | None = None) -> Flask:
         max_age=600,
     )
     register_security_headers(app)
+    register_seed_command(app)
 
     api = Api(
         app,
