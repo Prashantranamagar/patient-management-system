@@ -17,3 +17,6 @@ test-results/
 .DS_Store
 .idea/
 .vscode/
+
+# Local planning notes (not part of the repository)
+.scratch/
