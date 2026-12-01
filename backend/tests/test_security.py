@@ -113,3 +113,28 @@ def test_liveness_reports_the_release(client, app):
         assert client.get("/health").get_json()["release"] == "3fd18c77f0c9"
     finally:
         app.config["RELEASE"] = "dev"
+
+
+def _remaining(response) -> int:
+    return int(response.headers["X-RateLimit-Remaining"])
+
+
+def test_rate_limit_keys_on_remote_address_by_default(client, tight_batch_limit):
+    # Without CLIENT_IP_HEADER, a client-sent header must not open a fresh bucket.
+    first = client.post("/patients/upsert-batch", json=[])
+    forged = client.post("/patients/upsert-batch", json=[], headers={"CF-Connecting-IP": "203.0.113.7"})
+    assert _remaining(forged) == _remaining(first) - 1
+
+
+def test_rate_limit_keys_on_configured_client_ip_header(client, app, tight_batch_limit):
+    app.config["CLIENT_IP_HEADER"] = "CF-Connecting-IP"
+    try:
+        a1 = client.post("/patients/upsert-batch", json=[], headers={"CF-Connecting-IP": "198.51.100.1"})
+        b1 = client.post("/patients/upsert-batch", json=[], headers={"CF-Connecting-IP": "198.51.100.2"})
+        a2 = client.post("/patients/upsert-batch", json=[], headers={"CF-Connecting-IP": "198.51.100.1"})
+        assert _remaining(a1) == 1 and _remaining(b1) == 1  # separate clients, separate buckets
+        assert _remaining(a2) == 0  # same client shares its bucket
+        missing = client.post("/patients/upsert-batch", json=[])  # header absent: falls back to remote address
+        assert missing.status_code == 200
+    finally:
+        app.config["CLIENT_IP_HEADER"] = ""

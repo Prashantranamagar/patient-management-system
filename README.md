@@ -138,7 +138,8 @@ All configuration comes from the environment. Nothing secret is committed; `.env
 | `RATE_LIMIT_WRITE` | `60 per minute` | Limit for `POST /patients`, `PUT` and `DELETE /patients/<id>`. |
 | `RATE_LIMIT_BATCH` | `10 per minute` | Limit for `POST /patients/upsert-batch`. |
 | `RATELIMIT_ENABLED` | `true` | Master switch for rate limiting. |
-| `TRUSTED_PROXY_COUNT` | `0` | Number of reverse proxies whose `X-Forwarded-For` / `X-Forwarded-Proto` are trusted. Set it to match your load balancer chain, or every client shares one rate-limit bucket. |
+| `TRUSTED_PROXY_COUNT` | `0` | Number of reverse proxies whose `X-Forwarded-For` / `X-Forwarded-Proto` are trusted. Set it to match your load balancer chain, or every client shares one rate-limit bucket. Use it only when the hop count is fixed. |
+| `CLIENT_IP_HEADER` | *(empty)* | Header that an edge proxy sets to the real client IP, overwriting anything the client sent: for example `CF-Connecting-IP` on Render, which sits behind Cloudflare. Rate limits key on it when present. Set it only when every request goes through that proxy. |
 | `MAX_CONTENT_LENGTH` | `1048576` | Largest request body in bytes. Bigger bodies get 413. |
 | `MAX_BATCH_ITEMS` | `500` | Largest batch upsert list. |
 | `SWAGGER_ENABLED` | `true` | Serve Swagger UI at `/docs`. The task requires it; you can turn it off in hardened environments. |
@@ -176,7 +177,7 @@ The Angular code reads the API URL only from `src/environments/environment*.ts`;
 | Patient data caching | `Cache-Control: no-store` on every `/patients` response, so browsers and shared caches keep no copy. |
 | CORS | Explicit origin allow-list, only the methods and headers the dashboard uses, preflight cached for 10 minutes. Unknown origins get no CORS grant. |
 | Dashboard CSP | `script-src 'self'` (no inline scripts at all), `style-src 'self' 'nonce-…'` with a fresh 128-bit nonce per request, `connect-src` limited to the API, `frame-ancestors 'none'`, `object-src 'none'`. Fonts and icons are self-hosted, so no third-party origins are needed. |
-| Client IPs behind proxies | `ProxyFix` trusts exactly `TRUSTED_PROXY_COUNT` hops, so clients cannot spoof `X-Forwarded-For` to dodge limits. |
+| Client IPs behind proxies | `ProxyFix` trusts exactly `TRUSTED_PROXY_COUNT` hops, or rate limits key on an edge-set header (`CLIENT_IP_HEADER`, e.g. Cloudflare's `CF-Connecting-IP`), so clients cannot spoof `X-Forwarded-For` to dodge limits. |
 | Containers | API runs as an unprivileged user; dashboard uses `nginx-unprivileged`; all capabilities dropped; `no-new-privileges`; Postgres published on `127.0.0.1` only; Redis not published at all; `server_tokens off`. |
 | Database | Connection health checks (`pool_pre_ping`); credentials only from the environment. |
 | Supply chain | Locked dependencies (`poetry.lock`, `package-lock.json`), Dependabot for pip, npm, Docker and Actions, and `npm audit` in CI. |
@@ -222,7 +223,10 @@ The dashboard turns a 429 into "Too many requests. Try again in 42 seconds." COR
 
 **Storage.** With several gunicorn workers or instances, counters must be shared, so compose runs Redis and sets `RATELIMIT_STORAGE_URI=redis://redis:6379/0`. Redis keeps nothing on disk; losing it only resets the counters. If Redis becomes unreachable, the API falls back to per-process in-memory limits instead of failing requests.
 
-**Behind a proxy.** Set `TRUSTED_PROXY_COUNT` to the number of proxies in front of the API (for example `1` behind a single load balancer). Otherwise every client appears to come from the proxy's IP and shares one limit.
+**Behind a proxy.** Rate limits must key on the real client IP, not the proxy's.
+
+- Behind a fixed chain of proxies (for example one load balancer), set `TRUSTED_PROXY_COUNT` to the number of hops.
+- Behind an edge network with a varying number of hops, set `CLIENT_IP_HEADER` to the header the edge sets with the client IP. Render needs this: it sits behind Cloudflare, so use `CF-Connecting-IP` and leave `TRUSTED_PROXY_COUNT` at `0`. Cloudflare overwrites that header, so clients can't forge it. A counted `X-Forwarded-For` doesn't work on Render: the number of hops varies, so counters scatter across proxy addresses.
 
 Tune the limits with the `RATE_LIMIT_*` variables, using Flask-Limiter syntax such as `100 per minute` or `1000 per hour;50 per minute`.
 
@@ -237,7 +241,7 @@ Tune the limits with the `RATE_LIMIT_*` variables, using Flask-Limiter syntax su
 - [ ] TLS terminated in front of both services; `HSTS_ENABLED=true` on the API.
 - [ ] `CORS_ORIGINS` set to the dashboard's exact HTTPS origin.
 - [ ] Dashboard image built with `API_BASE_URL=https://<api host>`.
-- [ ] `TRUSTED_PROXY_COUNT` matches the proxy chain.
+- [ ] Rate limits key on the real client IP: `TRUSTED_PROXY_COUNT` matches a fixed proxy chain, or `CLIENT_IP_HEADER` names the edge's client-IP header.
 - [ ] Health checks wired: liveness `/health`, readiness `/health/ready`.
 - [ ] Postgres and Redis not reachable from the internet.
 - [ ] Authentication in front of the API (see [Known gaps](#known-gaps-fix-before-storing-real-patient-data)).
@@ -291,7 +295,7 @@ Do this once, signed in to the `prashantranamagar` GitHub account.
      | `RATELIMIT_STORAGE_URI` | Upstash `rediss://…` URL |
      | `CORS_ORIGINS` | `https://<dashboard-service>.onrender.com` (fill in after step 6) |
      | `HSTS_ENABLED` | `true` |
-     | `TRUSTED_PROXY_COUNT` | `1` |
+     | `CLIENT_IP_HEADER` | `CF-Connecting-IP` |
      | `WEB_CONCURRENCY` | `1` |
 6. **Render dashboard service.** Same steps with image `ghcr.io/prashantranamagar/patient-intake-web:main`. Health check path: `/`. Auto-deploy: off. No environment variables are needed; Render sets `PORT`, and nginx uses it.
 7. **Deploy hooks.** In each Render service, go to Settings → Deploy Hook and copy the URL.
@@ -334,7 +338,7 @@ Database migrations do not roll back automatically. Keep migrations backward-com
    DATABASE_URL=<from the platform>
    RATELIMIT_STORAGE_URI=redis://<host>:6379/0
    CORS_ORIGINS=https://dashboard.example.com
-   TRUSTED_PROXY_COUNT=1
+   TRUSTED_PROXY_COUNT=1          # fixed single load balancer; on Render use CLIENT_IP_HEADER=CF-Connecting-IP instead
    HSTS_ENABLED=true
    ```
 3. Health check path: `/health/ready`.

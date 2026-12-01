@@ -162,6 +162,7 @@ The README "Deployment" section gains a "Free hosting (Render + Neon + Upstash)"
 - Free tiers change often. The figures above come from Render's, Neon's and Upstash's own pages and from reviews dated 2026, checked on 2026-12-01. Re-check them before relying on exact numbers.
 - Render's docs advise against free instances for production. This setup is a live demo for reviewers, not a home for real patient data.
 - Settled on 2026-12-01: Flask-Limiter's storage reaches Upstash with `rediss://` (TLS; moving-window limits work), and plain `redis://` is refused. Neon accepts both the pooled and the direct host with `sslmode=require&channel_binding=require` (PostgreSQL 18.7, region us-east-2, so Render services go in Ohio).
+- Settled on 2026-12-01 (live probe): Render has a varying number of proxy hops (it sits behind Cloudflare), so `TRUSTED_PROXY_COUNT=1` scattered rate-limit counters across proxy addresses. Resolution: a new `CLIENT_IP_HEADER` setting, set to `CF-Connecting-IP` on Render, with `TRUSTED_PROXY_COUNT=0`.
 - Open questions to settle during implementation:
   - Exact value of `TRUSTED_PROXY_COUNT` on Render.
   - Whether `imgURL` works with a private GHCR image as documented.

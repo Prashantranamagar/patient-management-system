@@ -43,6 +43,10 @@ class Config:
     # Number of reverse proxies in front of the app whose X-Forwarded-* headers are trusted.
     # Needed so rate limits key on the real client IP. 0 = trust none (direct exposure).
     TRUSTED_PROXY_COUNT = int(os.environ.get("TRUSTED_PROXY_COUNT", 0))
+    # Header set by an edge proxy with the real client IP, overwriting any client-sent value
+    # (for example CF-Connecting-IP on Render, which sits behind Cloudflare). Only set this when
+    # every request reaches the app through that proxy; otherwise clients could forge it.
+    CLIENT_IP_HEADER = os.environ.get("CLIENT_IP_HEADER", "").strip()
 
     # Rate limiting (Flask-Limiter). Use Redis in production so all workers share counters.
     RATELIMIT_ENABLED = env_bool("RATELIMIT_ENABLED", True)
