@@ -1,6 +1,6 @@
 # Implementation plan: Free production deployment
 
-Spec: [spec.md](./spec.md). Status: planned, not started.
+Spec: [spec.md](./spec.md). Status: Phase 1 implemented (steps 1–5); Phase 2 waits on the owner's Neon, Upstash and Render setup.
 
 Each step is one commit (Conventional Commits). Steps marked **HITL** need the repository owner, because they involve creating accounts, signing in, or pasting secrets. Claude never handles those values.
 

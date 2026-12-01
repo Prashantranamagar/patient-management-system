@@ -6,7 +6,9 @@ A Flask REST API (`/backend`) and an Angular dashboard (`/frontend`) for recordi
 | --- | --- |
 | Backend | Python 3.12+, Flask, Flask-RESTX (Swagger), SQLAlchemy 2, Alembic via Flask-Migrate, Pydantic v2, Flask-Limiter, PostgreSQL, Redis, Poetry, gunicorn |
 | Frontend | Angular 22 (standalone components, signals, strict TypeScript), Bootstrap 5.3 with a custom design system, ng-bootstrap, IBM Plex Sans, Vitest, Playwright |
-| Delivery | Docker (non-root images), Docker Compose, nginx (unprivileged) with a nonce-based CSP, GitHub Actions CI, Dependabot |
+| Delivery | Docker (non-root images), Docker Compose, nginx (unprivileged) with a nonce-based CSP, GitHub Actions CI/CD to Render via GHCR, Dependabot |
+
+**Live demo:** not deployed yet. Links appear here after the first deploy (see [Free hosting](#free-hosting-render--neon--upstash)). Free instances sleep when idle, so the first request can take up to a minute.
 
 ## Contents
 
@@ -241,6 +243,86 @@ Tune the limits with the `RATE_LIMIT_*` variables, using Flask-Limiter syntax su
 - [ ] Authentication in front of the API (see [Known gaps](#known-gaps-fix-before-storing-real-patient-data)).
 - [ ] Decide whether Swagger stays public (`SWAGGER_ENABLED`).
 
+### Free hosting: Render + Neon + Upstash
+
+The live demo runs entirely on free tiers, and GitHub Actions deploys every commit that passes CI on `main`.
+
+| Component | Host (free plan) | What the free plan means |
+| --- | --- | --- |
+| API, dashboard | [Render](https://render.com) web services, from Docker images | 512 MB RAM. Each service sleeps after 15 minutes without traffic, and the first request then takes up to about a minute. Both services share 750 instance-hours a month. |
+| PostgreSQL | [Neon](https://neon.com) | 1 GB per project. Compute scales to zero when idle. It does not expire (Render's free Postgres is deleted after 30 days). |
+| Redis (rate limits) | [Upstash](https://upstash.com) | 256 MB, 500K commands a month. If the quota runs out, the API falls back to per-process limits. |
+| Images | GitHub Container Registry (GHCR) | Private images `ghcr.io/prashantranamagar/patient-intake-api` and `-web`. |
+
+Free tiers change; check each provider's pricing page before relying on these numbers. Render advises against free instances for production, so this setup is a demo, not a home for real patient data (see [Known gaps](#known-gaps-fix-before-storing-real-patient-data)).
+
+#### How the pipeline works
+
+`.github/workflows/ci.yml` runs on every push to `main`:
+
+1. **Tests.** Workflow lint (actionlint, shellcheck), then backend tests, frontend tests and build, and end-to-end on the Docker stack. Any failure stops the run before anything is deployed.
+2. **Build once.** The `deploy` job builds both images for `linux/amd64` and pushes them to GHCR, tagged with the commit SHA and `main`. The SHA is baked into each image as its release.
+3. **Deploy in order.** `.github/scripts/deploy-render.sh` calls the API's Render deploy hook with that exact image. It waits until `GET /health` reports the new release and `/health/ready` is 200; migrations run as the API starts. Then it deploys the dashboard the same way and waits for its `X-Release` header.
+4. **Smoke tests.** The script checks:
+   - the dashboard's CSP has a nonce;
+   - the API is ready;
+   - `GET /patients` is rate limited and not cacheable;
+   - CORS allows the dashboard's origin.
+
+Only one deploy runs at a time, and a new push never cancels a deploy halfway. Until Render is configured, the job only builds and pushes the images and says so in the run summary.
+
+#### One-time setup
+
+Do this once, signed in to the `prashantranamagar` GitHub account.
+
+1. **Neon.** Create a project (pick the region closest to your Render region) and a database called `patients`. Copy the **direct** connection string (not the pooled one), which looks like `postgresql://user:pass@ep-xxx.region.aws.neon.tech/patients?sslmode=require`.
+2. **Upstash.** Create a Redis database with TLS on. Copy its URL, which looks like `rediss://default:<password>@<host>:6379`.
+3. **First image push.** Push to `main` and let CI go green. The `deploy` job pushes `…-api:main` and `…-web:main` to GHCR, built with `API_BASE_URL=http://localhost:5000` because the live URL isn't known yet. Step 8 fixes that.
+4. **Registry token.** On GitHub, create a classic personal access token with only the `read:packages` scope. In Render, add it under Settings → Registry Credentials, for `ghcr.io` with username `prashantranamagar`.
+5. **Render API service.** New → Web Service → Existing image: `ghcr.io/prashantranamagar/patient-intake-api:main` with the registry credential. Choose the Free instance type.
+   - Health check path: `/health/ready`.
+   - Auto-deploy: off.
+   - Environment variables:
+
+     | Variable | Value |
+     | --- | --- |
+     | `DATABASE_URL` | Neon connection string |
+     | `RATELIMIT_STORAGE_URI` | Upstash `rediss://…` URL |
+     | `CORS_ORIGINS` | `https://<dashboard-service>.onrender.com` (fill in after step 6) |
+     | `HSTS_ENABLED` | `true` |
+     | `TRUSTED_PROXY_COUNT` | `1` |
+     | `WEB_CONCURRENCY` | `1` |
+6. **Render dashboard service.** Same steps with image `ghcr.io/prashantranamagar/patient-intake-web:main`. Health check path: `/`. Auto-deploy: off. No environment variables are needed; Render sets `PORT`, and nginx uses it.
+7. **Deploy hooks.** In each Render service, go to Settings → Deploy Hook and copy the URL.
+8. **GitHub environment.** In the repository, go to Settings → Environments → New environment `production`, and add:
+
+   | Kind | Name | Value |
+   | --- | --- | --- |
+   | Secret | `RENDER_API_DEPLOY_HOOK` | API deploy hook URL |
+   | Secret | `RENDER_WEB_DEPLOY_HOOK` | Dashboard deploy hook URL |
+   | Variable | `API_PUBLIC_URL` | `https://<api-service>.onrender.com` |
+   | Variable | `WEB_PUBLIC_URL` | `https://<dashboard-service>.onrender.com` |
+
+   Optionally, add yourself as a required reviewer, so that every deploy waits for your approval.
+9. **First real deploy.** Go to Actions → CI → Run workflow on `main`, leaving `sha` empty. The dashboard is rebuilt with the live API URL and both services are deployed. Watch the job summary.
+10. **Verify.**
+    - Open the dashboard URL and Swagger at `<api>/docs`.
+    - Optionally, run the end-to-end suite against the live dashboard: `cd frontend && E2E_BASE_URL=https://<dashboard>.onrender.com npm run e2e`. Free instances are slow to wake, so expect some timeouts on the first run.
+
+Deploy hook URLs are credentials: anyone holding one can trigger a deploy. They live only in the GitHub environment secrets. If one leaks, regenerate it in Render and update the secret.
+
+#### Rolling back
+
+Go to Actions → CI → Run workflow on `main`, with `sha` set to an earlier commit that this pipeline deployed (7–40 hex characters). The tests run, then the deploy job skips the build and redeploys the images already in GHCR for that SHA. Only commits built by the pipeline can be redeployed. To go forward again, run it with `sha` empty.
+
+Database migrations do not roll back automatically. Keep migrations backward-compatible (add first, remove later) so that an older API still works with a newer schema.
+
+#### Free-tier tips
+
+- Don't use uptime pingers to keep instances awake. They use up the shared 750 hours, and Render discourages them.
+- Neon's direct connection runs migrations in a normal session. Keep it for the API, since one worker with 4 threads needs only a few connections.
+- If the API keeps restarting with out-of-memory errors, keep `WEB_CONCURRENCY=1`.
+
 ### Reference setup: containers on a PaaS (Render, Fly.io, Railway, ECS, Cloud Run)
 
 **API**
@@ -282,7 +364,7 @@ The API is stateless: scale by adding instances or `WEB_CONCURRENCY`. Rate limit
 ## Operations
 
 - **Logs.** gunicorn writes access logs and application errors to stdout. Unhandled exceptions are logged with their stack trace server-side only.
-- **Health.** `GET /health` answers 200 while the process runs. `GET /health/ready` answers 200 only when the database is reachable, and 503 otherwise.
+- **Health.** `GET /health` answers 200 while the process runs and reports the running release (`{"status": "ok", "release": "<commit SHA>"}`; `dev` for local builds). `GET /health/ready` answers 200 only when the database is reachable, and 503 otherwise. The dashboard sends the same release in its `X-Release` header.
 - **Restarts.** Compose services use `restart: unless-stopped`.
 - **Backups.** Take them from Postgres, for example `docker compose exec db pg_dump -U patients patients > backup.sql`, or with your managed database's snapshots. Redis holds only disposable counters.
 
@@ -307,18 +389,20 @@ The initial migration creates the `patients` table and the Postgres enum types `
 
 | Suite | Command | Needs |
 | --- | --- | --- |
-| Backend: rule engine, API and security tests (88) | `cd backend && poetry run pytest` | `docker compose up -d db` |
+| Backend: rule engine, API and security tests (89) | `cd backend && poetry run pytest` | `docker compose up -d db` |
 | Frontend unit tests: store, CSV parser, datetime helpers (22) | `cd frontend && npm test` | nothing |
 | End-to-end: 11 scenarios on desktop and mobile viewports | `cd frontend && npx playwright install chromium && npm run e2e` | API and dashboard running |
 
 - **Backend.** The suite drops and rebuilds the schema of `patients_test` using the real migrations, so it also checks them. Security tests cover the 429 response and its headers, security headers, 413, the batch cap, field-length caps, CORS preflight and unknown origins, and that errors don't leak details.
 - **End-to-end.** By default the tests target `ng serve` on :4200 with the API on :5000. Against the Docker stack, run `E2E_BASE_URL=http://localhost:8081 npm run e2e`. Tests create their own patients.
-- **CI.** `.github/workflows/ci.yml` runs on every push to `main` and every pull request:
-  1. Backend tests against a Postgres service.
-  2. Frontend unit tests, a production build and `npm audit`.
-  3. Playwright against the full Docker Compose stack.
+- **CI/CD.** `.github/workflows/ci.yml` runs on every push to `main`, on every pull request, and on demand:
+  1. Workflow lint: actionlint, plus shellcheck on the deploy script.
+  2. Backend tests against a Postgres service.
+  3. Frontend unit tests, a production build and `npm audit`.
+  4. Playwright against the full Docker Compose stack.
+  5. On `main` only: build the images, push them to GHCR, deploy to Render and run the smoke tests (see [Free hosting](#free-hosting-render--neon--upstash)).
 
-  Dependabot proposes weekly updates for pip, npm, Docker images and Actions.
+  Dependabot proposes weekly updates for pip, npm, Docker images and Actions. Third-party Docker actions are pinned to commit SHAs.
 
 ---
 

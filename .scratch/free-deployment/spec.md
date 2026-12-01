@@ -1,6 +1,6 @@
 # Spec: Free production deployment with a GitHub Actions pipeline
 
-Status: ready-for-agent (planning only; not implemented)
+Status: implemented (pipeline and code); live services pending owner setup
 
 Related: [plan.md](./plan.md) · [/README.md](../../README.md) "Deployment" · [/GLOSSARY.md](../../GLOSSARY.md)
 
