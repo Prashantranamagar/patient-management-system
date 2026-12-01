@@ -20,6 +20,19 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  lint-workflows:
+    name: Lint workflows
+    runs-on: ubuntu-latest
+    env:
+      # Pinned by digest; the image bundles shellcheck, which actionlint uses for run: blocks.
+      ACTIONLINT_IMAGE: rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+    steps:
+      - uses: actions/checkout@v4
+      - name: actionlint
+        run: docker run --rm -v "${PWD}:/repo" -w /repo "${ACTIONLINT_IMAGE}" -color
+      - name: shellcheck deploy script
+        run: docker run --rm -v "${PWD}:/repo" -w /repo --entrypoint shellcheck "${ACTIONLINT_IMAGE}" .github/scripts/deploy-render.sh
+
   backend:
     name: Backend tests
     runs-on: ubuntu-latest
@@ -104,7 +117,7 @@ jobs:
 
   deploy:
     name: Deploy to Render
-    needs: [backend, frontend, e2e]
+    needs: [lint-workflows, backend, frontend, e2e]
     # Only from main: every push, or a manual run (optionally a rollback to an earlier SHA).
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
