@@ -1,19 +1,36 @@
+# Rendered by the nginx image's entrypoint with envsubst: ${PORT} and ${CSP_CONNECT_SRC} come from
+# the environment. nginx's own variables ($uri, $request_id) are left untouched.
+server_tokens off;
+
 server {
     listen ${PORT};
     server_name _;
     root /usr/share/nginx/html;
     index index.html;
 
-    # Hashed build assets can be cached for a long time.
-    location ~* \.(?:js|css|woff2?|ico|png|svg)$ {
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+    gzip_min_length 1024;
+
+    # Fingerprinted build output (main-<hash>.js, styles-<hash>.css, media/<name>-<hash>.woff2):
+    # the name changes whenever the content does, so it can be cached for a year.
+    # (Regexes containing braces must be quoted in nginx.)
+    location ~* "-[A-Za-z0-9_]{8,}\.(?:js|css|woff2?|ttf|eot|svg|png)$" {
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
         try_files $uri =404;
-        expires 30d;
-        add_header Cache-Control "public, immutable";
     }
 
-    # Client-side routes (/patients/12, /patients?page=2) fall back to the app shell.
+    # App shell and client-side routes (/patients/12, /patients?page=2).
     location / {
+        include /etc/nginx/snippets/security-headers.conf;
+        add_header Cache-Control "no-cache" always;
+        # Strict CSP. Angular tags the <style> elements it creates with the nonce placed on
+        # <app-root ngCspNonce>, so no 'unsafe-inline' is needed. $request_id is 128 random bits.
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'nonce-$request_id'; img-src 'self' data:; font-src 'self'; connect-src 'self' ${CSP_CONNECT_SRC}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+        sub_filter '__CSP_NONCE__' '$request_id';
+        # The build copies the placeholder onto <script> tags too: replace every occurrence.
+        sub_filter_once off;
         try_files $uri $uri/ /index.html;
-        add_header Cache-Control "no-cache";
     }
 }
