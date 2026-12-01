@@ -2,9 +2,10 @@
 
 from typing import Any
 
-from flask import request
+from flask import current_app, request
 from flask_restx import Namespace, Resource, fields
 
+from app.extensions import batch_limit, limiter, write_limit
 from app.models.patient import BLOOD_GROUPS, PatientStatus
 from app.services import patient_service
 from app.services.errors import ValidationFailed
@@ -102,6 +103,8 @@ def _int_arg(name: str, default: int) -> int:
 
 @ns.route("")
 class PatientList(Resource):
+    decorators = [limiter.limit(write_limit, methods=["POST"])]
+
     @ns.doc(
         description=(
             "Without query parameters: every patient as a JSON array ordered by id.\n\n"
@@ -132,6 +135,7 @@ class PatientList(Resource):
     @ns.expect(patient_input_model)
     @ns.response(201, "Created", patient_model)
     @ns.response(400, "Invalid input", error_model)
+    @ns.response(429, "Rate limit exceeded", error_model)
     def post(self):
         return patient_service.create_patient(_json_body()).to_dict(), 201
 
@@ -139,6 +143,8 @@ class PatientList(Resource):
 @ns.route("/<int:patient_id>")
 @ns.param("patient_id", "Patient id")
 class PatientItem(Resource):
+    decorators = [limiter.limit(write_limit, methods=["PUT", "DELETE"])]
+
     @ns.response(200, "OK", patient_model)
     @ns.response(404, "Unknown id", error_model)
     def get(self, patient_id: int):
@@ -166,6 +172,8 @@ class PatientItem(Resource):
 
 @ns.route("/upsert-batch")
 class PatientUpsertBatch(Resource):
+    decorators = [limiter.limit(batch_limit)]
+
     @ns.doc(
         description=(
             "Each item: id present -> full replace of that patient (fails with 'not found' if unknown); "
@@ -174,11 +182,15 @@ class PatientUpsertBatch(Resource):
     )
     @ns.expect([batch_item_model])
     @ns.response(200, "Per-item results", batch_result_model)
-    @ns.response(400, "Body is not a JSON list", error_model)
+    @ns.response(400, "Body is not a JSON list, or has too many items", error_model)
+    @ns.response(429, "Rate limit exceeded", error_model)
     def post(self):
         body = _json_body()
         if not isinstance(body, list):
             raise ValidationFailed({}, "Request body must be a JSON list of patient items")
+        max_items = current_app.config["MAX_BATCH_ITEMS"]
+        if len(body) > max_items:
+            raise ValidationFailed({}, f"A batch may contain at most {max_items} items")
         result = patient_service.upsert_batch(body)
         return {
             "success": [p.to_dict() for p in result.success],

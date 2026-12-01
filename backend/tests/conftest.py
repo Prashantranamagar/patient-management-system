@@ -18,7 +18,17 @@ def app():
     database_url = normalize_database_url(
         os.environ.get("TEST_DATABASE_URL", DEFAULT_TEST_DATABASE_URL)
     )
-    app = create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": database_url})
+    app = create_app(
+        {
+            "TESTING": True,
+            "SQLALCHEMY_DATABASE_URI": database_url,
+            # Limits stay active (so their wiring is exercised) but high enough not to trip.
+            "RATELIMIT_STORAGE_URI": "memory://",
+            "RATELIMIT_DEFAULT": "10000 per minute",
+            "RATE_LIMIT_WRITE": "10000 per minute",
+            "RATE_LIMIT_BATCH": "10000 per minute",
+        }
+    )
     # Start from an empty schema and build it with the real migrations, so the
     # suite also proves the migrations work. The app context is popped afterwards
     # so every test request gets its own context and database session.

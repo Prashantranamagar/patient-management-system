@@ -14,6 +14,9 @@ from app.services.errors import ValidationFailed
 
 # Storage is a 32-bit integer column; values outside it are invalid input, not a status rule.
 INT32_MIN, INT32_MAX = -(2**31), 2**31 - 1
+# Size caps keep a single record bounded; they are input-shape limits, not status rules.
+MAX_NAME_LENGTH = 200
+MAX_NOTES_LENGTH = 5000
 
 BloodGroup = Literal["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]
 
@@ -38,9 +41,9 @@ class PatientInput(BaseModel):
     # id, status and timestamps are server-owned and silently ignored.
     model_config = ConfigDict(extra="ignore", frozen=True)
 
-    name: StrictStr
+    name: Annotated[StrictStr, Field(max_length=MAX_NAME_LENGTH)]
     age: Annotated[StrictInt, Field(ge=INT32_MIN, le=INT32_MAX)]
-    notes: StrictStr | None = None
+    notes: Annotated[StrictStr, Field(max_length=MAX_NOTES_LENGTH)] | None = None
     check_datetime: IsoUtcDatetime
     blood_group: BloodGroup | None = None
 
