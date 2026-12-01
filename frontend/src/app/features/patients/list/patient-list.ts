@@ -1,4 +1,4 @@
-import { Component, Injector, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, Injector, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule, FormControl } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -23,7 +23,9 @@ import { ListQueryMemory } from '../../../core/state/list-query-memory';
 import { PatientStore } from '../../../core/state/patient.store';
 import { LocalDatetimePipe } from '../shared/local-datetime.pipe';
 import { PatientActions } from '../shared/patient-actions';
+import { PatientAvatar } from '../shared/patient-avatar';
 import { StatusBadge } from '../shared/status-badge';
+import { StatusMix } from './status-mix';
 
 export const PAGE_SIZE = 5;
 const LAYOUT_KEY = 'patients.layout';
@@ -45,8 +47,9 @@ function toPage(raw: string | null): number {
 
 @Component({
   selector: 'app-patient-list',
-  imports: [ReactiveFormsModule, RouterLink, NgbPagination, StatusBadge, LocalDatetimePipe],
+  imports: [ReactiveFormsModule, RouterLink, NgbPagination, StatusBadge, PatientAvatar, StatusMix, LocalDatetimePipe],
   templateUrl: './patient-list.html',
+  styleUrl: './patient-list.scss',
 })
 export class PatientList implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
@@ -64,6 +67,15 @@ export class PatientList implements OnInit, OnDestroy {
   protected readonly error = signal<ApiError | null>(null);
   protected readonly result = signal<PatientPage | null>(null);
   protected readonly query = signal<ListQuery>({ search: '', page: 1 });
+  protected readonly skeletonRows = Array.from({ length: PAGE_SIZE }, (_, index) => index);
+  protected readonly range = computed(() => {
+    const page = this.result();
+    if (!page || page.items.length === 0) {
+      return null;
+    }
+    const first = (page.page - 1) * PAGE_SIZE + 1;
+    return { first, last: first + page.items.length - 1, total: page.total };
+  });
 
   private readonly retry$ = new BehaviorSubject<void>(undefined);
   private readonly subscriptions = new Subscription();
@@ -116,6 +128,10 @@ export class PatientList implements OnInit, OnDestroy {
 
   protected openPatient(patient: Patient): void {
     void this.router.navigate(['/patients', patient.id]);
+  }
+
+  protected clearSearch(): void {
+    this.searchControl.setValue('');
   }
 
   protected deletePatient(patient: Patient, event: Event): void {

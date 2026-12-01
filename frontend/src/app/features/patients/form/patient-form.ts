@@ -31,6 +31,7 @@ type FieldName = keyof PatientFormGroup['controls'];
   selector: 'app-patient-form',
   imports: [ReactiveFormsModule, RouterLink, NotFound],
   templateUrl: './patient-form.html',
+  styleUrl: './patient-form.scss',
 })
 export class PatientForm implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);

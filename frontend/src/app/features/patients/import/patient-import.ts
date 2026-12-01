@@ -21,6 +21,7 @@ const EXAMPLE_CSV = `id,name,age,notes,check_datetime,blood_group
   selector: 'app-patient-import',
   imports: [ReactiveFormsModule, RouterLink, StatusBadge, JsonPipe],
   templateUrl: './patient-import.html',
+  styleUrl: './patient-import.scss',
 })
 export class PatientImport implements OnDestroy {
   private readonly store = inject(PatientStore);
@@ -31,6 +32,7 @@ export class PatientImport implements OnDestroy {
   protected readonly apiError = signal<ApiError | null>(null);
   protected readonly importing = signal(false);
   protected readonly result = signal<UpsertBatchResult | null>(null);
+  protected readonly dragging = signal(false);
 
   private subscription?: Subscription;
 
@@ -40,6 +42,20 @@ export class PatientImport implements OnDestroy {
 
   protected loadExample(): void {
     this.text.setValue(EXAMPLE_CSV);
+  }
+
+  protected onDragOver(event: DragEvent): void {
+    event.preventDefault();
+    this.dragging.set(true);
+  }
+
+  protected async onDrop(event: DragEvent): Promise<void> {
+    event.preventDefault();
+    this.dragging.set(false);
+    const file = event.dataTransfer?.files[0];
+    if (file) {
+      this.text.setValue(await file.text());
+    }
   }
 
   protected async onFile(event: Event): Promise<void> {

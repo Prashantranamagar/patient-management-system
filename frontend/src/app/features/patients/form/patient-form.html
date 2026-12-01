@@ -1,96 +1,118 @@
 @if (notFound()) {
-  <app-not-found heading="Patient not found" detail="There is no patient with this id. It may have been deleted." />
+  <app-not-found heading="Patient not found" detail="No patient has this ID. It may have been deleted." />
 } @else {
-  <div class="row justify-content-center">
-    <div class="col-lg-8 col-xl-7">
-      <h1 class="h3 mb-3">{{ patientId() === null ? 'New patient' : 'Edit patient' }}</h1>
+  <a class="back-link" [routerLink]="cancelLink()"><i class="bi bi-arrow-left" aria-hidden="true"></i>{{ patientId() === null ? 'Back to patients' : 'Back to patient' }}</a>
 
-      @if (loadError(); as err) {
-        <div class="alert alert-danger d-flex flex-wrap align-items-center gap-2" role="alert">
-          <span class="me-auto">Could not load the patient: {{ err.message }}</span>
-          <button type="button" class="btn btn-sm btn-outline-danger" (click)="loadPatient(patientId()!)">Retry</button>
-        </div>
-      } @else if (loading()) {
-        <div class="d-flex justify-content-center py-5">
-          <div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading…</span></div>
-        </div>
-      } @else {
-        <form class="card shadow-sm" [formGroup]="form" (ngSubmit)="submit()" novalidate data-testid="patient-form">
-          <div class="card-body">
-            @if (saveError(); as err) {
-              <div class="alert alert-danger" role="alert" data-testid="save-error">{{ err.message }}</div>
-            }
-
-            <div class="mb-3">
-              <label for="name" class="form-label">Name</label>
-              <input id="name" type="text" class="form-control" formControlName="name" autocomplete="off"
-                     [class.is-invalid]="showError('name')" data-testid="field-name" />
-              @if (form.controls.name.errors?.['server']; as message) {
-                <div class="invalid-feedback">{{ message }}</div>
-              }
-            </div>
-
-            <div class="row g-3 mb-3">
-              <div class="col-sm-6">
-                <label for="age" class="form-label">Age</label>
-                <input id="age" type="number" step="1" class="form-control" formControlName="age"
-                       [class.is-invalid]="showError('age')" data-testid="field-age" />
-                @if (showError('age')) {
-                  <div class="invalid-feedback">
-                    @if (form.controls.age.errors?.['required']) { Age is required. }
-                    @else if (form.controls.age.errors?.['integer']) { Age must be a whole number. }
-                    @else { {{ form.controls.age.errors?.['server'] }} }
-                  </div>
-                }
-              </div>
-              <div class="col-sm-6">
-                <label for="blood_group" class="form-label">Blood group <span class="text-body-secondary">(optional)</span></label>
-                <select id="blood_group" class="form-select" formControlName="blood_group"
-                        [class.is-invalid]="showError('blood_group')" data-testid="field-blood-group">
-                  <option [ngValue]="null">Not recorded</option>
-                  @for (group of bloodGroups; track group) {
-                    <option [ngValue]="group">{{ group }}</option>
-                  }
-                </select>
-                @if (form.controls.blood_group.errors?.['server']; as message) {
-                  <div class="invalid-feedback">{{ message }}</div>
-                }
-              </div>
-            </div>
-
-            <div class="mb-3">
-              <label for="check_datetime" class="form-label">Check date and time <span class="text-body-secondary">(your local time)</span></label>
-              <input id="check_datetime" type="datetime-local" step="1" class="form-control" formControlName="check_datetime"
-                     [class.is-invalid]="showError('check_datetime')" data-testid="field-check-datetime" />
-              @if (showError('check_datetime')) {
-                <div class="invalid-feedback">
-                  @if (form.controls.check_datetime.errors?.['required']) { Check date and time is required. }
-                  @else { {{ form.controls.check_datetime.errors?.['server'] }} }
-                </div>
-              }
-            </div>
-
-            <div class="mb-1">
-              <label for="notes" class="form-label">Notes <span class="text-body-secondary">(optional)</span></label>
-              <textarea id="notes" rows="3" class="form-control" formControlName="notes"
-                        [class.is-invalid]="showError('notes')" data-testid="field-notes"></textarea>
-              @if (form.controls.notes.errors?.['server']; as message) {
-                <div class="invalid-feedback">{{ message }}</div>
-              }
-            </div>
-            <p class="form-text mb-0">The status is computed by the server when you save.</p>
-          </div>
-          <div class="card-footer bg-body d-flex gap-2 justify-content-end">
-            <a class="btn btn-outline-secondary" [routerLink]="cancelLink()">Cancel</a>
-            <button type="submit" class="btn btn-primary" [disabled]="saving()" data-testid="save-patient">
-              @if (saving()) {
-                <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
-              }
-              Save
-            </button>
-          </div>
-        </form>
-      }
+  <header class="page-header">
+    <div>
+      <h1>{{ patientId() === null ? 'New patient' : 'Edit patient' }}</h1>
+      <p class="page-subtitle">The server sets the status when you save, using the values below.</p>
     </div>
-  </div>
+  </header>
+
+  @if (loadError(); as err) {
+    <div class="panel state" role="alert">
+      <i class="bi bi-cloud-slash state-icon text-danger" aria-hidden="true"></i>
+      <h2 class="state-title">This patient could not be loaded</h2>
+      <p class="state-text">{{ err.message }}</p>
+      <button type="button" class="btn btn-outline-secondary" (click)="loadPatient(patientId()!)"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i>Try again</button>
+    </div>
+  } @else if (loading()) {
+    <div class="panel panel-body form-panel" aria-busy="true" aria-label="Loading patient">
+      <span class="skeleton w-25 mb-3"></span>
+      <span class="skeleton w-75 mb-3"></span>
+      <span class="skeleton w-50"></span>
+    </div>
+  } @else {
+    <form class="panel form-panel" [formGroup]="form" (ngSubmit)="submit()" novalidate data-testid="patient-form">
+      @if (saveError(); as err) {
+        <div class="alert alert-danger d-flex gap-2 m-4 mb-0" role="alert" data-testid="save-error">
+          <i class="bi bi-x-circle-fill" aria-hidden="true"></i><span>{{ err.message }}</span>
+        </div>
+      }
+
+      <div class="form-section" role="group" aria-labelledby="section-patient">
+        <div class="section-legend">
+          <span class="section-title" id="section-patient">Patient</span>
+          <span class="form-hint">Who was checked.</span>
+        </div>
+        <div class="section-fields">
+          <div class="field-span-2">
+            <label for="name" class="form-label">Full name</label>
+            <input id="name" type="text" class="form-control" formControlName="name" autocomplete="off"
+                   [class.is-invalid]="showError('name')" data-testid="field-name" />
+            @if (form.controls.name.errors?.['server']; as message) {
+              <div class="invalid-feedback">{{ message }}</div>
+            }
+          </div>
+          <div>
+            <label for="age" class="form-label">Age in years</label>
+            <input id="age" type="number" step="1" inputmode="numeric" class="form-control" formControlName="age"
+                   [class.is-invalid]="showError('age')" data-testid="field-age" />
+            @if (showError('age')) {
+              <div class="invalid-feedback">
+                @if (form.controls.age.errors?.['required']) { Enter an age. }
+                @else if (form.controls.age.errors?.['integer']) { Enter a whole number. }
+                @else { {{ form.controls.age.errors?.['server'] }} }
+              </div>
+            }
+          </div>
+          <div class="field-span-2">
+            <span class="form-label d-block" id="blood-group-label">Blood group <span class="optional">Optional</span></span>
+            <div class="chips" role="radiogroup" aria-labelledby="blood-group-label" data-testid="field-blood-group">
+              <input type="radio" class="btn-check" id="bg-none" [value]="null" formControlName="blood_group" />
+              <label class="chip" for="bg-none">Not recorded</label>
+              @for (group of bloodGroups; track group) {
+                <input type="radio" class="btn-check" [id]="'bg-' + $index" [value]="group" formControlName="blood_group" />
+                <label class="chip" [for]="'bg-' + $index" [attr.data-testid]="'blood-group-' + group">{{ group }}</label>
+              }
+            </div>
+            @if (form.controls.blood_group.errors?.['server']; as message) {
+              <div class="invalid-feedback d-block">{{ message }}</div>
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="form-section" role="group" aria-labelledby="section-check">
+        <div class="section-legend">
+          <span class="section-title" id="section-check">Check</span>
+          <span class="form-hint">When it happened and anything to note.</span>
+        </div>
+        <div class="section-fields">
+          <div class="field-span-2">
+            <label for="check_datetime" class="form-label">Date and time</label>
+            <input id="check_datetime" type="datetime-local" step="1" class="form-control" formControlName="check_datetime"
+                   [class.is-invalid]="showError('check_datetime')" aria-describedby="check-hint" data-testid="field-check-datetime" />
+            <div id="check-hint" class="form-hint mt-1">Your local time. It is stored in UTC.</div>
+            @if (showError('check_datetime')) {
+              <div class="invalid-feedback">
+                @if (form.controls.check_datetime.errors?.['required']) { Enter the date and time of the check. }
+                @else { {{ form.controls.check_datetime.errors?.['server'] }} }
+              </div>
+            }
+          </div>
+          <div class="field-span-3">
+            <label for="notes" class="form-label">Notes <span class="optional">Optional</span></label>
+            <textarea id="notes" rows="4" class="form-control" formControlName="notes"
+                      [class.is-invalid]="showError('notes')" data-testid="field-notes"></textarea>
+            @if (form.controls.notes.errors?.['server']; as message) {
+              <div class="invalid-feedback">{{ message }}</div>
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-footer form-actions">
+        <a class="btn btn-outline-secondary" [routerLink]="cancelLink()">Cancel</a>
+        <button type="submit" class="btn btn-primary" [disabled]="saving()" data-testid="save-patient">
+          @if (saving()) {
+            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Saving…
+          } @else {
+            <i class="bi bi-check2" aria-hidden="true"></i>{{ patientId() === null ? 'Create patient' : 'Save changes' }}
+          }
+        </button>
+      </div>
+    </form>
+  }
 }

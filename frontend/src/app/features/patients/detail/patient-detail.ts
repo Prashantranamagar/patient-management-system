@@ -9,12 +9,14 @@ import { ListQueryMemory } from '../../../core/state/list-query-memory';
 import { NotFound } from '../../../pages/not-found';
 import { LocalDatetimePipe } from '../shared/local-datetime.pipe';
 import { PatientActions } from '../shared/patient-actions';
+import { PatientAvatar } from '../shared/patient-avatar';
 import { StatusBadge } from '../shared/status-badge';
 
 @Component({
   selector: 'app-patient-detail',
-  imports: [RouterLink, StatusBadge, LocalDatetimePipe, NotFound],
+  imports: [RouterLink, StatusBadge, PatientAvatar, LocalDatetimePipe, NotFound],
   templateUrl: './patient-detail.html',
+  styleUrl: './patient-detail.scss',
 })
 export class PatientDetail implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);

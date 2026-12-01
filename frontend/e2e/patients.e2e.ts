@@ -7,7 +7,7 @@ function uniqueName(prefix: string): string {
 }
 
 function summaryCount(page: Page, status: 'Pending' | 'Checked' | 'Failed'): Locator {
-  return page.getByTestId(`summary-${status}`).locator('span');
+  return page.getByTestId(`summary-count-${status}`);
 }
 
 async function readCount(page: Page, status: 'Pending' | 'Checked' | 'Failed'): Promise<number> {
@@ -27,7 +27,7 @@ async function createPatient(
     await page.getByTestId('field-notes').fill(values.notes);
   }
   if (values.bloodGroup) {
-    await page.getByTestId('field-blood-group').selectOption(values.bloodGroup);
+    await page.getByTestId(`blood-group-${values.bloodGroup}`).click();
   }
   await page.getByTestId('save-patient').click();
   await expect(page.getByTestId('patient-detail')).toBeVisible();
@@ -59,8 +59,8 @@ test('an age of 150 is a valid submission that comes back Failed', async ({ page
 test('client-side validation only blocks missing required fields', async ({ page }) => {
   await page.goto('/patients/new');
   await page.getByTestId('save-patient').click();
-  await expect(page.getByText('Age is required.')).toBeVisible();
-  await expect(page.getByText('Check date and time is required.')).toBeVisible();
+  await expect(page.getByText('Enter an age.')).toBeVisible();
+  await expect(page.getByText('Enter the date and time of the check.')).toBeVisible();
   await expect(page).toHaveURL(/\/patients\/new$/);
 });
 
@@ -87,7 +87,7 @@ test('delete asks for confirmation, then removes the patient everywhere', async 
   const pendingBefore = await readCount(page, 'Pending');
 
   await page.getByTestId('delete-patient').click();
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByTestId('patient-detail')).toBeVisible();
 
   await page.getByTestId('delete-patient').click();
@@ -167,4 +167,15 @@ test('batch import reports text that is neither JSON nor CSV', async ({ page }) 
   await page.getByTestId('import-text').fill('[not json');
   await page.getByTestId('run-import').click();
   await expect(page.getByTestId('import-parse-error')).toContainText('Invalid JSON');
+});
+
+test('theme switch persists across a refresh', async ({ page }) => {
+  await page.goto('/patients');
+  const html = page.locator('html');
+  const before = await html.getAttribute('data-bs-theme');
+  await page.getByTestId('theme-toggle').click();
+  const after = before === 'dark' ? 'light' : 'dark';
+  await expect(html).toHaveAttribute('data-bs-theme', after);
+  await page.reload();
+  await expect(html).toHaveAttribute('data-bs-theme', after);
 });

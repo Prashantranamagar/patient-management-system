@@ -1,0 +1,126 @@
+.import-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.section-title {
+  font-size: 1rem;
+  margin: 0;
+}
+
+.dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 1.5rem 1rem;
+  border: 1.5px dashed var(--app-line);
+  border-radius: 0.625rem;
+  background: var(--app-surface-muted);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+
+  &:hover,
+  &.dragging,
+  &:focus-within {
+    border-color: var(--bs-primary);
+    background: color-mix(in srgb, var(--bs-primary) 6%, var(--app-surface));
+  }
+
+  strong {
+    color: var(--bs-primary);
+    font-weight: 500;
+  }
+}
+
+.dropzone-icon {
+  font-size: 1.6rem;
+  color: var(--bs-primary);
+}
+
+.code {
+  font-family: SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8125rem;
+}
+
+.totals {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid var(--app-line);
+}
+
+.total {
+  padding: 1rem 1.25rem;
+  color: var(--bs-secondary-color);
+
+  span {
+    display: block;
+    font-size: 1.75rem;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+}
+
+.total-ok span { color: var(--status-checked); }
+.total-bad { border-left: 1px solid var(--app-line); }
+.total-bad span { color: var(--status-failed); }
+
+.list-title {
+  margin: 0;
+  padding: 0.75rem 1.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  background: var(--app-surface-muted);
+  border-bottom: 1px solid var(--app-line);
+}
+
+.result-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 22rem;
+  overflow-y: auto;
+}
+
+.result-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 1.25rem;
+  border-bottom: 1px solid var(--app-line);
+}
+
+.failure {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+}
+
+.failure-reason {
+  display: flex;
+  gap: 0.4rem;
+  color: var(--status-failed);
+  font-weight: 500;
+}
+
+.failure-item {
+  font-size: 0.75rem;
+  color: var(--bs-secondary-color);
+  word-break: break-all;
+}
+
+.empty-note {
+  margin: 0;
+  padding: 0.85rem 1.25rem;
+  color: var(--bs-secondary-color);
+  border-bottom: 1px solid var(--app-line);
+}
+
+@media (max-width: 991.98px) {
+  .import-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,72 +1,101 @@
-<h1 class="h3 mb-3">Batch import</h1>
+<header class="page-header">
+  <div>
+    <h1>Batch import</h1>
+    <p class="page-subtitle">Create or update many patients at once. Each row is checked on its own, so one bad row never blocks the rest.</p>
+  </div>
+</header>
 
-<div class="card shadow-sm mb-4">
-  <div class="card-body">
-    <p class="mb-2">
-      Paste a JSON array of patients or CSV with a header row
-      (<code>id,name,age,notes,check_datetime,blood_group</code>), or choose a file.
-      Rows with an <code>id</code> replace that patient; rows without one create a new patient.
-      Each row is validated by the server on its own.
-    </p>
-    <div class="d-flex flex-wrap gap-2 mb-2">
-      <label class="btn btn-sm btn-outline-secondary mb-0">
-        Choose file
-        <input type="file" accept=".json,.csv,text/csv,application/json,text/plain" class="d-none" (change)="onFile($event)" data-testid="import-file" />
-      </label>
-      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="loadExample()">Load CSV example</button>
+<div class="import-grid">
+  <section class="panel" aria-labelledby="source-title">
+    <div class="panel-header d-flex flex-wrap align-items-center gap-2">
+      <h2 id="source-title" class="section-title me-auto">Source</h2>
+      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="loadExample()">
+        <i class="bi bi-filetype-csv" aria-hidden="true"></i>Use example
+      </button>
     </div>
-    <label for="import-text" class="visually-hidden">Patients to import</label>
-    <textarea id="import-text" class="form-control font-monospace" rows="8" [formControl]="text"
-              placeholder='[{"name": "Jane Doe", "age": 42, "check_datetime": "2026-11-10T09:30:00"}]'
-              data-testid="import-text"></textarea>
-    @if (parseError(); as message) {
-      <div class="alert alert-warning mt-2 mb-0" role="alert" data-testid="import-parse-error">{{ message }}</div>
-    }
-    @if (apiError(); as err) {
-      <div class="alert alert-danger mt-2 mb-0" role="alert">{{ err.message }}</div>
-    }
-  </div>
-  <div class="card-footer bg-body d-flex justify-content-end">
-    <button type="button" class="btn btn-primary" (click)="import()" [disabled]="importing()" data-testid="run-import">
-      @if (importing()) {
-        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
-      }
-      Import
-    </button>
-  </div>
-</div>
+    <div class="panel-body">
+      <label class="dropzone" [class.dragging]="dragging()" (dragover)="onDragOver($event)" (dragleave)="dragging.set(false)" (drop)="onDrop($event)">
+        <i class="bi bi-cloud-arrow-up dropzone-icon" aria-hidden="true"></i>
+        <span><strong>Choose a file</strong> or drop it here</span>
+        <span class="form-hint">JSON array or CSV with a header row</span>
+        <input type="file" accept=".json,.csv,text/csv,application/json,text/plain" class="visually-hidden" (change)="onFile($event)" data-testid="import-file" />
+      </label>
 
-@if (result(); as r) {
-  <div class="row g-4">
-    <section class="col-lg-6" data-testid="import-success">
-      <h2 class="h5">Saved <span class="badge text-bg-success">{{ r.success.length }}</span></h2>
-      @if (r.success.length) {
-        <ul class="list-group">
-          @for (patient of r.success; track patient.id) {
-            <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
-              <a [routerLink]="['/patients', patient.id]" class="text-break">#{{ patient.id }} {{ patient.name || '(no name)' }}</a>
-              <app-status-badge [status]="patient.status" />
-            </li>
-          }
-        </ul>
-      } @else {
-        <p class="text-body-secondary">No rows were saved.</p>
+      <label for="import-text" class="form-label mt-3">Or paste the data</label>
+      <textarea id="import-text" class="form-control code" rows="9" [formControl]="text" spellcheck="false"
+                placeholder='[{"name": "Jane Doe", "age": 42, "check_datetime": "2026-11-10T09:30:00"}]'
+                aria-describedby="import-help" data-testid="import-text"></textarea>
+      <p id="import-help" class="form-hint mt-2 mb-0">
+        CSV columns: <code>id, name, age, notes, check_datetime, blood_group</code>. A row with an ID replaces that patient; a row without one creates a new patient.
+      </p>
+      @if (parseError(); as message) {
+        <div class="alert alert-warning d-flex gap-2 mt-3 mb-0" role="alert" data-testid="import-parse-error">
+          <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i><span>{{ message }}</span>
+        </div>
       }
-    </section>
-    <section class="col-lg-6" data-testid="import-failed">
-      <h2 class="h5">Failed <span class="badge text-bg-danger">{{ r.failed.length }}</span></h2>
-      @if (r.failed.length) {
-        <ul class="list-group">
-          @for (failure of r.failed; track $index) {
-            <li class="list-group-item">
-              <div class="fw-semibold text-danger">{{ failure.reason }}</div>
-              <code class="small text-break">{{ failure.item | json }}</code>
-            </li>
-          }
-        </ul>
-      } @else {
-        <p class="text-body-secondary">Every row was saved.</p>
+      @if (apiError(); as err) {
+        <div class="alert alert-danger d-flex gap-2 mt-3 mb-0" role="alert">
+          <i class="bi bi-x-circle-fill" aria-hidden="true"></i><span>{{ err.message }}</span>
+        </div>
       }
-    </section>
-  </div>
-}
+    </div>
+    <div class="panel-footer d-flex justify-content-end">
+      <button type="button" class="btn btn-primary" (click)="import()" [disabled]="importing()" data-testid="run-import">
+        @if (importing()) {
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Importing…
+        } @else {
+          <i class="bi bi-upload" aria-hidden="true"></i>Import patients
+        }
+      </button>
+    </div>
+  </section>
+
+  <section class="panel results" aria-labelledby="results-title" aria-live="polite">
+    <div class="panel-header"><h2 id="results-title" class="section-title">Results</h2></div>
+    @if (result(); as r) {
+      <div class="totals">
+        <div class="total total-ok"><span class="tabular">{{ r.success.length }}</span> saved</div>
+        <div class="total total-bad"><span class="tabular">{{ r.failed.length }}</span> failed</div>
+      </div>
+
+      <div data-testid="import-success">
+        <h3 class="list-title">Saved</h3>
+        @if (r.success.length) {
+          <ul class="result-list">
+            @for (patient of r.success; track patient.id) {
+              <li class="result-row">
+                <a [routerLink]="['/patients', patient.id]" class="text-break me-auto">{{ patient.name || 'Unnamed patient' }}</a>
+                <span class="text-body-secondary small tabular">ID {{ patient.id }}</span>
+                <app-status-badge [status]="patient.status" />
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="empty-note">No rows were saved.</p>
+        }
+      </div>
+
+      <div data-testid="import-failed">
+        <h3 class="list-title">Failed</h3>
+        @if (r.failed.length) {
+          <ul class="result-list">
+            @for (failure of r.failed; track $index) {
+              <li class="result-row failure">
+                <div class="failure-reason"><i class="bi bi-x-circle" aria-hidden="true"></i>{{ failure.reason }}</div>
+                <code class="failure-item">{{ failure.item | json }}</code>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="empty-note">Every row was saved.</p>
+        }
+      </div>
+    } @else {
+      <div class="state">
+        <i class="bi bi-list-check state-icon" aria-hidden="true"></i>
+        <h3 class="state-title">Nothing imported yet</h3>
+        <p class="state-text mb-0">Saved rows and failed rows, with the reason for each failure, appear here.</p>
+      </div>
+    }
+  </section>
+</div>

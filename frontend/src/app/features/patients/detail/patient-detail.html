@@ -1,55 +1,90 @@
-<a class="btn btn-link px-0 mb-3" routerLink="/patients" [queryParams]="memory.lastParams()" data-testid="back-to-list">
-  ← Back to list
+<a class="back-link" routerLink="/patients" [queryParams]="memory.lastParams()" data-testid="back-to-list">
+  <i class="bi bi-arrow-left" aria-hidden="true"></i>Back to patients
 </a>
 
 @if (loading()) {
-  <div class="d-flex justify-content-center py-5">
-    <div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading…</span></div>
+  <div class="panel panel-body" aria-busy="true" aria-label="Loading patient">
+    <div class="d-flex align-items-center gap-3 mb-4">
+      <span class="skeleton avatar-skeleton"></span>
+      <span class="skeleton w-25"></span>
+    </div>
+    <span class="skeleton w-50 mb-3"></span>
+    <span class="skeleton w-75"></span>
   </div>
 } @else if (notFound()) {
-  <app-not-found heading="Patient not found" detail="There is no patient with this id. It may have been deleted." />
+  <app-not-found heading="Patient not found" detail="No patient has this ID. It may have been deleted." />
 } @else if (error(); as err) {
-  <div class="alert alert-danger d-flex flex-wrap align-items-center gap-2" role="alert">
-    <span class="me-auto">Could not load the patient: {{ err.message }}</span>
-    <button type="button" class="btn btn-sm btn-outline-danger" (click)="retry()">Retry</button>
+  <div class="panel state" role="alert">
+    <i class="bi bi-cloud-slash state-icon text-danger" aria-hidden="true"></i>
+    <h2 class="state-title">This patient could not be loaded</h2>
+    <p class="state-text">{{ err.message }}</p>
+    <button type="button" class="btn btn-outline-secondary" (click)="retry()"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i>Try again</button>
   </div>
 } @else if (patient(); as p) {
-  <div class="card shadow-sm" data-testid="patient-detail">
-    <div class="card-header bg-body d-flex flex-wrap align-items-center gap-2">
-      <h1 class="h4 mb-0 me-auto text-break">{{ p.name || '(no name)' }}</h1>
-      <app-status-badge [status]="p.status" />
-    </div>
-    <div class="card-body">
-      <dl class="row mb-0">
-        <dt class="col-sm-4 col-lg-3">Patient id</dt>
-        <dd class="col-sm-8 col-lg-9">{{ p.id }}</dd>
+  <div data-testid="patient-detail">
+    <header class="detail-header">
+      <app-patient-avatar [name]="p.name" [id]="p.id" size="lg" />
+      <div class="min-w-0 me-auto">
+        <h1 class="text-break mb-1">{{ p.name || 'Unnamed patient' }}</h1>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <app-status-badge [status]="p.status" />
+          <span class="text-body-secondary small tabular">Patient ID {{ p.id }}</span>
+        </div>
+      </div>
+      <div class="d-flex gap-2">
+        <a class="btn btn-outline-secondary" [routerLink]="['/patients', p.id, 'edit']" data-testid="edit-patient">
+          <i class="bi bi-pencil" aria-hidden="true"></i>Edit
+        </a>
+        <button type="button" class="btn btn-outline-danger" (click)="delete(p)" data-testid="delete-patient">
+          <i class="bi bi-trash3" aria-hidden="true"></i>Delete
+        </button>
+      </div>
+    </header>
 
-        <dt class="col-sm-4 col-lg-3">Age</dt>
-        <dd class="col-sm-8 col-lg-9">{{ p.age }}</dd>
+    <div class="detail-grid">
+      <section class="panel" aria-labelledby="clinical-title">
+        <div class="panel-header"><h2 id="clinical-title" class="section-title">Check details</h2></div>
+        <dl class="fields panel-body">
+          <div class="field">
+            <dt>Age</dt>
+            <dd class="tabular">{{ p.age }} {{ p.age === 1 ? 'year' : 'years' }}</dd>
+          </div>
+          <div class="field">
+            <dt>Blood group</dt>
+            <dd>{{ p.blood_group ?? 'Not recorded' }}</dd>
+          </div>
+          <div class="field field-wide">
+            <dt>Checked at</dt>
+            <dd class="tabular" [title]="p.check_datetime + ' UTC'">{{ p.check_datetime | localDatetime: 'EEEE, MMMM d, y, HH:mm:ss' }}</dd>
+          </div>
+          <div class="field field-wide">
+            <dt>Notes</dt>
+            <dd class="notes">{{ p.notes ?? 'No notes' }}</dd>
+          </div>
+        </dl>
+      </section>
 
-        <dt class="col-sm-4 col-lg-3">Blood group</dt>
-        <dd class="col-sm-8 col-lg-9">{{ p.blood_group ?? 'Not recorded' }}</dd>
-
-        <dt class="col-sm-4 col-lg-3">Check datetime</dt>
-        <dd class="col-sm-8 col-lg-9" [title]="p.check_datetime + ' UTC'">{{ p.check_datetime | localDatetime: 'full' }}</dd>
-
-        <dt class="col-sm-4 col-lg-3">Notes</dt>
-        <dd class="col-sm-8 col-lg-9" style="white-space: pre-wrap">{{ p.notes ?? 'None' }}</dd>
-
-        <dt class="col-sm-4 col-lg-3">Status</dt>
-        <dd class="col-sm-8 col-lg-9">{{ p.status }} <small class="text-body-secondary">(computed by the server)</small></dd>
-
-        <dt class="col-sm-4 col-lg-3">Created</dt>
-        <dd class="col-sm-8 col-lg-9" [title]="p.created_at + ' UTC'">{{ p.created_at | localDatetime: 'medium' }}</dd>
-
-        <dt class="col-sm-4 col-lg-3">Last updated</dt>
-        <dd class="col-sm-8 col-lg-9 mb-0" [title]="p.updated_at + ' UTC'">{{ p.updated_at | localDatetime: 'medium' }}</dd>
-      </dl>
-    </div>
-    <div class="card-footer bg-body d-flex gap-2 justify-content-end">
-      <a class="btn btn-outline-primary" [routerLink]="['/patients', p.id, 'edit']" data-testid="edit-patient">Edit</a>
-      <button type="button" class="btn btn-outline-danger" (click)="delete(p)" data-testid="delete-patient">Delete</button>
+      <aside class="panel" aria-labelledby="record-title">
+        <div class="panel-header"><h2 id="record-title" class="section-title">Record</h2></div>
+        <dl class="fields panel-body">
+          <div class="field field-wide">
+            <dt>Status</dt>
+            <dd>{{ p.status }}</dd>
+            <dd class="form-hint mt-1">Set by the server from the saved values.</dd>
+          </div>
+          <div class="field field-wide">
+            <dt>Created</dt>
+            <dd class="tabular" [title]="p.created_at + ' UTC'">{{ p.created_at | localDatetime: 'MMM d, y, HH:mm' }}</dd>
+          </div>
+          <div class="field field-wide">
+            <dt>Last updated</dt>
+            <dd class="tabular" [title]="p.updated_at + ' UTC'">{{ p.updated_at | localDatetime: 'MMM d, y, HH:mm' }}</dd>
+          </div>
+        </dl>
+        <div class="panel-footer form-hint">
+          <i class="bi bi-clock" aria-hidden="true"></i> Times are in your time zone. Hover one to see UTC.
+        </div>
+      </aside>
     </div>
   </div>
-  <p class="small text-body-secondary mt-2">Times are shown in your local time zone. Hover a time to see the stored UTC value.</p>
 }
