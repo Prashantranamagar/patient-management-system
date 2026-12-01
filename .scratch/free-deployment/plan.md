@@ -1,6 +1,6 @@
 # Implementation plan: Free production deployment
 
-Spec: [spec.md](./spec.md). Status: Phase 1 implemented (steps 1–5); Phase 2 waits on the owner's Neon, Upstash and Render setup.
+Spec: [spec.md](./spec.md). Status: done. Live since 2026-12-01 (first deploy `7426826`). The rollback drill (2.7) and the live Playwright run (2.6) are optional follow-ups.
 
 Each step is one commit (Conventional Commits). Steps marked **HITL** need the repository owner, because they involve creating accounts, signing in, or pasting secrets. Claude never handles those values.
 

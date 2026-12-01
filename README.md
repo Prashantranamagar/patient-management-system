@@ -8,7 +8,15 @@ A Flask REST API (`/backend`) and an Angular dashboard (`/frontend`) for recordi
 | Frontend | Angular 22 (standalone components, signals, strict TypeScript), Bootstrap 5.3 with a custom design system, ng-bootstrap, IBM Plex Sans, Vitest, Playwright |
 | Delivery | Docker (non-root images), Docker Compose, nginx (unprivileged) with a nonce-based CSP, GitHub Actions CI/CD to Render via GHCR, Dependabot |
 
-**Live demo:** not deployed yet. Links appear here after the first deploy (see [Free hosting](#free-hosting-render--neon--upstash)). Free instances sleep when idle, so the first request can take up to a minute.
+**Live demo** (free hosting, see [Free hosting](#free-hosting-render--neon--upstash)):
+
+| What | URL |
+| --- | --- |
+| Dashboard | https://patient-intake-web-main.onrender.com |
+| API | https://patient-intake-api-main.onrender.com/patients |
+| Swagger UI | https://patient-intake-api-main.onrender.com/docs |
+
+Free instances sleep after 15 minutes without traffic, so the first request after a quiet spell can take up to a minute. The demo has no login: don't enter real patient data.
 
 ## Contents
 
