@@ -1,6 +1,6 @@
 # ---- build: compile the Angular app with the API URL baked into the production environment ----
 # Debian (glibc) build image: the lockfile's native optional deps (rollup, esbuild) target glibc.
-FROM node:24-slim AS build
+FROM node:25-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
