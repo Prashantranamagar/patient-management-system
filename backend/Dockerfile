@@ -1,5 +1,5 @@
 # ---- build: resolve dependencies into an in-project virtualenv with Poetry ----
-FROM python:3.12-slim AS build
+FROM python:3.15-slim AS build
 ENV POETRY_VERSION=2.5.2 \
     POETRY_VIRTUALENVS_IN_PROJECT=true \
     POETRY_NO_INTERACTION=1 \
@@ -10,7 +10,7 @@ COPY pyproject.toml poetry.lock ./
 RUN poetry install --only main --no-root
 
 # ---- runtime: virtualenv + source, no Poetry ----
-FROM python:3.12-slim
+FROM python:3.15-slim
 # Build version, reported by GET /health (the deploy pipeline passes the commit SHA).
 ARG RELEASE=dev
 ENV RELEASE=${RELEASE} \
